@@ -55,7 +55,7 @@ Every error of kind `"koofr"`.
 |---|---|
 | `url as string` | `https://host[:port][/path]`, without `/api/v2.1` |
 | `auth as string` | the `Authorization` header value; `""` for none |
-| `tls as http.TlsOptions` | certificate checking |
+| `tls as net.TLSOptions` | certificate checking |
 | `timeoutMs as int` | idle timeout per request; 0 for 30 s, never negative |
 | `retries as int` | retries of a GET answered 429 or 5xx, 0 to `MAX_RETRIES` |
 | `replyLimit as int` | the largest reply body of every request but `get`; 0 for `REPLY_LIMIT`, negative for none |
