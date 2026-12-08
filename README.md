@@ -11,6 +11,8 @@ conditions, rename, copy and move across mounts), search, public links,
 receivers (upload links) and the trash. `call` reaches any other endpoint.
 Other providers running the same API work with their own base URL.
 
+This deck is part of [Deckyard](https://github.com/deckyard), community decks for [Jennifer](https://jennifer-lang.dev/).
+
 Plain file sync can use the interpreter's `webdav` module against
 `https://app.koofr.net/dav/Koofr` with the same app password; this deck
 covers what WebDAV cannot.
