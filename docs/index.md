@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # @deckyard/koofr
 
 A client for the [Koofr™](https://koofr.eu/) cloud storage API (`/api/v2.1`).
@@ -65,11 +62,11 @@ sent.
 Bodies are held in memory: `get` reads the whole file (capped by
 `maxBytes`), `put` sends it from a `bytes` value, and `listRecursive` reads
 the whole stream before parsing it (capped by `REPLY_LIMIT` or
-`withReplyLimit`). The interpreter's `http` module does not stream yet.
+`withReplyLimit`).
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, the default `jennifer` binary (not
+Jennifer 0.29.0 or newer, the default `jennifer` binary (not
 `jennifer-tiny`), and the `net` capability.
 
 ## Trademarks

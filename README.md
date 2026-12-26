@@ -64,9 +64,9 @@ replaces the file, `autorename` stores it as `notes (1).txt`. The returned
 
 ## Requirements
 
-Jennifer 0.28.0 or newer, the default `jennifer` binary (not
+Jennifer 0.29.0 or newer, the default `jennifer` binary (not
 `jennifer-tiny`), and the `net` capability. Uploads and downloads are held
-in memory: the interpreter's `http` module does not stream yet.
+in memory.
 
 ## Development
 
