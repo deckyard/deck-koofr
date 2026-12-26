@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 # pragma-jennifer-capability: net
 
 /**
@@ -19,11 +19,10 @@
  * too many trash pages): kind "limit", a request with no answer by its
  * deadline: kind "timeout", a reply cut short: kind "closed", and a network
  * failure (refused, reset, unreachable, DNS, TLS): the
- * interpreter's `net.NetError` (kind "net"), passed on unchanged. Bodies are held in memory; `get` refuses a body
- * over `DOWNLOAD_LIMIT` (64 MiB) unless `maxBytes` says otherwise, and every
- * other reply body over `REPLY_LIMIT` (64 MiB) unless `withReplyLimit` says
- * otherwise. Credentials go over plain `http://` only to a loopback host or
- * after `withPlainHttp`.
+ * interpreter's `net.NetError` (kind "net"), passed on unchanged. Bodies are held in memory; `get`
+ * refuses a body over `DOWNLOAD_LIMIT` (64 MiB) unless `maxBytes` says otherwise, and every other
+ * reply body over `REPLY_LIMIT` (64 MiB) unless `withReplyLimit` says otherwise. Credentials go
+ * over plain `http://` only to a loopback host or after `withPlainHttp`.
  *
  * @module koofr
  * @see https://app.koofr.net/developers
@@ -63,8 +62,7 @@ export def const DOWNLOAD_LIMIT as int init 67108864;
  */
 export def const REPLY_LIMIT as int init 67108864;
 
-# The largest int: the cap passed on for "no limit" (`math.MAX_INT` from
-# Jennifer 0.28.0 on; written out so 0.27.0 runs it too).
+# The largest int: the cap passed on for "no limit".
 def const NO_LIMIT as int init 9223372036854775807;
 
 /** The most retries `withRetries` accepts. */
@@ -394,8 +392,10 @@ def const MAX_BACKOFF_MS as int init 30000;
  *
  * @field kind {string} always `"koofr"` (`ERROR_KIND`)
  * @field message {string} `koofr: <request>: HTTP <status>: <reason> (<code>)`, or what went wrong
- * @field status {int} the HTTP status Koofr answered (404, 403, 409, ...); 0 when the failure is not a refused request
- * @field code {string} Koofr's `error.code` (`NotFound`, `AlreadyExists`, ...); "" when the answer had none
+ * @field status {int} the HTTP status Koofr answered (404, 403, 409, ...); 0 when the failure is
+ *   not a refused request
+ * @field code {string} Koofr's `error.code` (`NotFound`, `AlreadyExists`, ...); "" when the answer
+ *   had none
  */
 export def struct KoofrError {
     kind as string,
@@ -499,9 +499,26 @@ func trimSlashes(path as string) {
 }
 
 /**
+ * A caller's URL as an error message quotes it: without a user and password.
+ *
+ * @param url {string} the URL
+ * @return {string} the text in double quotes
+ */
+func shownUrl(url as string) {
+    if (not strings.contains($url, "@")) {
+        return shown($url);
+    }
+    def scheme as string init "";
+    if (strings.contains($url, "://")) {
+        $scheme = $url[..strings.indexOf($url, "://") + 3];
+    }
+    return shown($scheme + "...@" + $url[strings.lastIndexOf($url, "@") + 1..]);
+}
+
+/**
  * The base URL for a host name or URL, checked with `uri.parse`: its
- * authority is exactly host[:port]. A bare host gets `https://`. The scheme is lower-cased; trailing slashes and a trailing
- * `/content/api/v2.1` or `/api/v2.1` are dropped.
+ * authority is exactly host[:port]. A bare host gets `https://`. The scheme is lower-cased;
+ * trailing slashes and a trailing `/content/api/v2.1` or `/api/v2.1` are dropped.
  *
  * @param address {string} `app.koofr.net` or a full URL
  * @return {string} `http[s]://host[:port][/path]`
@@ -512,27 +529,27 @@ func normalUrl(address as string) {
         fail("the base URL is empty");
     }
     if (regex.matches("[\\s\\x00-\\x1f\\x7f]", $url)) {
-        fail("a base URL holds no spaces or control characters, got " + shown($url));
+        fail("a base URL holds no spaces or control characters, got " + shownUrl($url));
     }
     if (not strings.contains($url, "://")) {
         $url = "https://" + $url;
     }
     if (strings.contains($url, "?") or strings.contains($url, "#")) {
-        fail("a base URL has no query or fragment, got " + shown($url));
+        fail("a base URL has no query or fragment, got " + shownUrl($url));
     }
     def u as uri.Uri;
     try {
         $u = uri.parse($url);
     } catch (e) {
-        # `uri` refuses a malformed port or IP literal (jennifer 0.27.0)
+        # `uri` refuses a malformed port or IP literal
         if ($e.kind != "uri") {
             throw $e;
         }
-        fail("a base URL is malformed, got " + shown($url));
+        fail("a base URL is malformed, got " + shownUrl($url));
     }
     def scheme as string init strings.lower($u.scheme);
     if ($scheme != "http" and $scheme != "https") {
-        fail("a base URL is http:// or https://, got " + shown($url));
+        fail("a base URL is http:// or https://, got " + shownUrl($url));
     }
     def rest as string init $url[strings.indexOf($url, "://") + 3..len($url)];
     if (strings.contains($rest, "/")) {
@@ -543,19 +560,19 @@ func normalUrl(address as string) {
         fail("a base URL holds no user or password, got " + shown($scheme + "://" + $u.host));
     }
     if (not regex.matches('^([A-Za-z0-9._-]+|\[[0-9A-Fa-f:.]+\])$', $u.host)) {
-        fail("a base URL names a host, got " + shown($url));
+        fail("a base URL names a host, got " + shownUrl($url));
     }
     def port as string init "";
     if ($u.port != "" or strings.endsWith($rest, ":")) {
         if (not regex.matches('^[0-9]{1,5}$', $u.port) or convert.toInt($u.port) == 0 or
             convert.toInt($u.port) > 65535) {
-            fail("a base URL port is 1 to 65535, got " + shown($url));
+            fail("a base URL port is 1 to 65535, got " + shownUrl($url));
         }
         $port = ":" + $u.port;
     }
     # Nothing between the host and the port or the path: `https://[::1]x`.
     if ($rest != $u.host + $port) {
-        fail("a base URL names a host, got " + shown($url));
+        fail("a base URL names a host, got " + shownUrl($url));
     }
     def path as string init trimSlashes($u.path);
     if (strings.endsWith($path, CONTENT)) {
@@ -580,7 +597,7 @@ func normalUrl(address as string) {
  * @example
  *   def c as koofr.Client init koofr.client(koofr.DEFAULT_URL);
  */
-export func client(baseUrl as string) {
+export func client(baseUrl as string) as Client {
     def c as Client;
     $c.url = normalUrl($baseUrl);
     return $c;
@@ -611,7 +628,7 @@ func checkSecret(text as string, what as string) {
  * @throws {Error} kind `"koofr"` when either is empty or holds control
  *   characters, or the e-mail holds `:`
  */
-export func withAppPassword(c as Client, email as string, password as string) {
+export func withAppPassword(c as Client, email as string, password as string) as Client {
     checkSecret($email, "e-mail address");
     checkSecret($password, "password");
     if (strings.contains($email, ":")) {
@@ -631,7 +648,7 @@ export func withAppPassword(c as Client, email as string, password as string) {
  * @throws {Error} kind `"koofr"` when the token is empty or holds spaces or
  *   control characters
  */
-export func withToken(c as Client, token as string) {
+export func withToken(c as Client, token as string) as Client {
     if ($token == "" or regex.matches("[\\s\\x00-\\x1f\\x7f]", $token)) {
         fail("a token is not empty and holds no spaces or control characters");
     }
@@ -647,7 +664,7 @@ export func withToken(c as Client, token as string) {
  * @param pem {bytes} the certificate
  * @return {Client} the changed copy
  */
-export func withCaCert(c as Client, pem as bytes) {
+export func withCaCert(c as Client, pem as bytes) as Client {
     $c.tls.caCert = $pem;
     $c.tls.skipVerify = false;
     return $c;
@@ -660,7 +677,7 @@ export func withCaCert(c as Client, pem as bytes) {
  * @param c {Client} the client
  * @return {Client} the changed copy
  */
-export func withInsecure(c as Client) {
+export func withInsecure(c as Client) as Client {
     $c.tls.skipVerify = true;
     return $c;
 }
@@ -674,7 +691,7 @@ export func withInsecure(c as Client) {
  * @param c {Client} the client
  * @return {Client} the changed copy
  */
-export func withPlainHttp(c as Client) {
+export func withPlainHttp(c as Client) as Client {
     $c.plainHttp = true;
     return $c;
 }
@@ -687,7 +704,7 @@ export func withPlainHttp(c as Client) {
  * @return {Client} the changed copy
  * @throws {Error} kind `"koofr"` when `ms` is negative
  */
-export func withTimeout(c as Client, ms as int) {
+export func withTimeout(c as Client, ms as int) as Client {
     if ($ms < 0) {
         fail("a timeout is 0 or more ms, got " + convert.toString($ms));
     }
@@ -707,7 +724,7 @@ export func withTimeout(c as Client, ms as int) {
  * @param maxBytes {int} the cap; 0 for `REPLY_LIMIT`, negative for none
  * @return {Client} the changed copy
  */
-export func withReplyLimit(c as Client, maxBytes as int) {
+export func withReplyLimit(c as Client, maxBytes as int) as Client {
     $c.replyLimit = $maxBytes;
     return $c;
 }
@@ -723,7 +740,7 @@ export func withReplyLimit(c as Client, maxBytes as int) {
  * @return {Client} the changed copy
  * @throws {Error} kind `"koofr"` when `n` is negative or over `MAX_RETRIES`
  */
-export func withRetries(c as Client, n as int) {
+export func withRetries(c as Client, n as int) as Client {
     if ($n < 0 or $n > MAX_RETRIES) {
         fail("retries are 0 to " + convert.toString(MAX_RETRIES) + ", got " + convert.toString($n));
     }
@@ -945,7 +962,7 @@ func baseHeaders(c as Client) {
     if ($c.auth != "") {
         if (schemeOf($c.url) != "https" and not $c.plainHttp and not isLoopback($c.url)) {
             fail("credentials go over http:// only to a loopback host; use https:// or " +
-                "withPlainHttp, got " + shown($c.url));
+                "withPlainHttp, got " + shownUrl($c.url));
         }
         $headers["Authorization"] = $c.auth;
     }
@@ -1088,22 +1105,7 @@ func sendRaw(c as Client, method as string, route as string, body as string) {
             break;
         }
     }
-    def text as string init "";
-    if ($r.status >= 200 and $r.status < 300) {
-        try {
-            $text = encoding.decode("utf-8", $r.body);
-        } catch (e) {
-            fail(said($method, $route) + ": the reply is not UTF-8");
-        }
-    } else {
-        $text = bodyText($r.body);
-    }
-    return http.Response{
-        status: $r.status,
-        statusText: $r.statusText,
-        headers: $r.headers,
-        body: $text
-    };
+    return textResponse($r, said($method, $route));
 }
 
 /**
@@ -1211,7 +1213,7 @@ func api(c as Client, method as string, path as string, body as string) {
  * @example
  *   def places as json.Value init koofr.call($c, "GET", "/places", "");
  */
-export func call(c as Client, method as string, path as string, body as string) {
+export func call(c as Client, method as string, path as string, body as string) as json.Value {
     def verb as string init strings.upper($method);
     if (not lists.contains(["GET", "POST", "PUT", "PATCH", "DELETE"], $verb)) {
         fail("unsupported method " + shown($method));
@@ -1258,7 +1260,7 @@ func userFrom(d as json.Value) {
  * @throws {Error} kind `"koofr"` without valid credentials (HTTP 401), or as
  *   `call`
  */
-export func user(c as Client) {
+export func user(c as Client) as User {
     return userFrom(api($c, "GET", "/user", ""));
 }
 
@@ -1270,7 +1272,7 @@ export func user(c as Client) {
  * @return {json.Value} the reply; JSON `null` when it is empty
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func limits(c as Client) {
+export func limits(c as Client) as json.Value {
     return api($c, "GET", "/user/limits", "");
 }
 
@@ -1307,7 +1309,7 @@ func mountFrom(d as json.Value, p as string) {
  * @return {list of Mount} the mounts
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func mounts(c as Client) {
+export func mounts(c as Client) as list of Mount {
     def d as json.Value init api($c, "GET", "/mounts", "");
     def out as list of Mount init [];
     for (def p in items($d, "/mounts")) {
@@ -1325,7 +1327,7 @@ export func mounts(c as Client) {
  * @throws {Error} kind `"koofr"` on a bad id, when it does not exist, or as
  *   `call`
  */
-export func mount(c as Client, id as string) {
+export func mount(c as Client, id as string) as Mount {
     return mountFrom(api($c, "GET", "/mounts/" + checkId($id, "mount"), ""), "");
 }
 
@@ -1336,7 +1338,7 @@ export func mount(c as Client, id as string) {
  * @return {Mount} the mount
  * @throws {Error} kind `"koofr"` when no mount is primary, or as `call`
  */
-export func primaryMount(c as Client) {
+export func primaryMount(c as Client) as Mount {
     for (def m in mounts($c)) {
         if ($m.isPrimary) {
             return $m;
@@ -1408,7 +1410,7 @@ func tolerantFile(d as json.Value, path as string) {
  * @throws {Error} kind `"koofr"` when it does not exist (HTTP 404), or as
  *   `call`
  */
-export func info(c as Client, mountId as string, path as string) {
+export func info(c as Client, mountId as string, path as string) as File {
     return fileFrom(api($c, "GET", filesPath($mountId, "info", $path), ""), $path);
 }
 
@@ -1450,7 +1452,7 @@ func isMissing(r as http.Response) {
  *   code (e.g. `DeviceOffline`) or without Koofr's JSON error (e.g. an HTML
  *   page), or as `call`
  */
-export func exists(c as Client, mountId as string, path as string) {
+export func exists(c as Client, mountId as string, path as string) as bool {
     def route as string init API + filesPath($mountId, "info", $path);
     def r as http.Response init sendRaw($c, "GET", $route, "");
     if (isMissing($r)) {
@@ -1471,10 +1473,10 @@ export func exists(c as Client, mountId as string, path as string) {
  * @return {list of File} the entries, with their full paths
  * @throws {Error} kind `"koofr"` when it does not exist, on an entry whose
  *   name is empty, `.`, `..` or holds `/` or control characters, or as
- *   `call`; a reply over the client's reply limit (`REPLY_LIMIT`, 64 MiB, by
- *   default) is refused
+ *   `call`; kind `"limit"` for a reply over the client's reply limit
+ *   (`REPLY_LIMIT`, 64 MiB, by default)
  */
-export func listFolder(c as Client, mountId as string, path as string) {
+export func listFolder(c as Client, mountId as string, path as string) as list of File {
     def route as string init filesPath($mountId, "list", $path);
     def d as json.Value init api($c, "GET", $route, "");
     def out as list of File init [];
@@ -1503,10 +1505,10 @@ export func listFolder(c as Client, mountId as string, path as string) {
  * @throws {Error} kind `"koofr"` when the folder does not exist, when the
  *   stream ends with an error item (e.g. a device went offline), on an item
  *   without a `path` or `file`, on an item past the first whose path is ""
- *   or `/` or does not join to a valid path (`..`, empty segments), on a
- *   reply over the reply limit, or as `call`
+ *   or `/` or does not join to a valid path (`..`, empty segments), or as
+ *   `call`; kind `"limit"` for a reply over the reply limit
  */
-export func listRecursive(c as Client, mountId as string, path as string) {
+export func listRecursive(c as Client, mountId as string, path as string) as list of File {
     def route as string init CONTENT + filesPath($mountId, "listrecursive", $path);
     def r as http.Response init exchange($c, "GET", $route, "");
     def out as list of File init [];
@@ -1556,7 +1558,7 @@ export func listRecursive(c as Client, mountId as string, path as string) {
  * @throws {Error} kind `"koofr"` on a bad path, when the parent does not
  *   exist or the name is taken, or as `call`
  */
-export func mkdir(c as Client, mountId as string, path as string) {
+export func mkdir(c as Client, mountId as string, path as string) as null {
     if (checkPath($path) == "/") {
         fail("the root exists already");
     }
@@ -1599,7 +1601,7 @@ func isFolder(c as Client, mountId as string, path as string) {
  * @throws {Error} kind `"koofr"` when a part of the path is a file, on a 404
  *   whose error code is not `NotFound` (e.g. `DeviceOffline`), or as `call`
  */
-export func mkdirAll(c as Client, mountId as string, path as string) {
+export func mkdirAll(c as Client, mountId as string, path as string) as null {
     if (checkPath($path) == "/" or isFolder($c, $mountId, $path)) {
         return;
     }
@@ -1625,11 +1627,12 @@ export func mkdirAll(c as Client, mountId as string, path as string) {
  * @param maxBytes {int} the largest body accepted; 0 for `DOWNLOAD_LIMIT`,
  *   negative for no limit
  * @return {bytes} the content
- * @throws {Error} kind `"koofr"` on a bad mount id or path, when it does not
- *   exist or Koofr refuses (non-2xx), or for a file over `maxBytes`
+ * @throws {Error} kind `"koofr"` on a bad mount id or path, or when it does
+ *   not exist or Koofr refuses (non-2xx); kind `"limit"` for a file over
+ *   `maxBytes`
  * @throws {net.NetError} kind `"net"` when the network fails
  */
-export func get(c as Client, mountId as string, path as string, maxBytes as int) {
+export func get(c as Client, mountId as string, path as string, maxBytes as int) as bytes {
     def route as string init CONTENT + filesPath($mountId, "get", $path);
     def cap as int init $maxBytes;
     if ($cap == 0) {
@@ -1704,7 +1707,12 @@ func putQuery(dir as string, name as string, opts as PutOptions) {
  *   2xx reply without a valid file `name`
  * @throws {net.NetError} kind `"net"` when the network fails
  */
-export func put(c as Client, mountId as string, path as string, data as bytes, opts as PutOptions) {
+export func put(
+    c as Client,
+    mountId as string,
+    path as string,
+    data as bytes,
+    opts as PutOptions) as File {
     if (checkPath($path) == "/") {
         fail("a file needs a name");
     }
@@ -1714,20 +1722,21 @@ export func put(c as Client, mountId as string, path as string, data as bytes, o
         putQuery($dir, $name, $opts);
     def headers as map of string to string init baseHeaders($c);
     $headers["Content-Type"] = "application/octet-stream";
-    def r as http.Response;
+    def reply as http.BytesResponse;
     try {
-        $r = textResponse(http.sendBytes(
+        $reply = http.sendBytes(
             "POST",
             $c.url + $route,
             $headers,
             $data,
-            httpOptions(idleMs($c), replyCap($c), $c.tls)));
+            httpOptions(idleMs($c), replyCap($c), $c.tls));
     } catch (e) {
         if ($e.kind == "net") {
             throw $e;
         }
         failTransport(said("POST", $route), $e);
     }
+    def r as http.Response init textResponse($reply, said("POST", $route));
     if ($r.status < 200 or $r.status >= 300) {
         failHttp(said("POST", $route), $r.status, $r.statusText, $r.body);
     }
@@ -1746,7 +1755,7 @@ export func put(c as Client, mountId as string, path as string, data as bytes, o
  * @param path {string} the file or folder; not `/`
  * @throws {Error} kind `"koofr"` on the root, or as `call`
  */
-export func remove(c as Client, mountId as string, path as string) {
+export func remove(c as Client, mountId as string, path as string) as null {
     if (checkPath($path) == "/") {
         fail("the root cannot be removed");
     }
@@ -1763,7 +1772,7 @@ export func remove(c as Client, mountId as string, path as string) {
  * @throws {Error} kind `"koofr"` on the root, a bad name, when it is taken,
  *   or as `call`
  */
-export func rename(c as Client, mountId as string, path as string, name as string) {
+export func rename(c as Client, mountId as string, path as string, name as string) as null {
     if (checkPath($path) == "/") {
         fail("the root cannot be renamed");
     }
@@ -1817,7 +1826,7 @@ export func copy(
     mountId as string,
     path as string,
     toMountId as string,
-    toPath as string) {
+    toPath as string) as string {
     return transfer($c, "copy", $mountId, $path, $toMountId, $toPath);
 }
 
@@ -1838,7 +1847,7 @@ export func move(
     mountId as string,
     path as string,
     toMountId as string,
-    toPath as string) {
+    toPath as string) as string {
     return transfer($c, "move", $mountId, $path, $toMountId, $toPath);
 }
 
@@ -1898,7 +1907,7 @@ func searchQuery(query as string, opts as SearchOptions) {
  * @return {list of SearchHit} the results, in Koofr's order
  * @throws {Error} kind `"koofr"` on a bad filter, or as `call`
  */
-export func search(c as Client, query as string, opts as SearchOptions) {
+export func search(c as Client, query as string, opts as SearchOptions) as list of SearchHit {
     def d as json.Value init api($c, "GET", "/search?" + searchQuery($query, $opts), "");
     def out as list of SearchHit init [];
     for (def p in items($d, "/hits")) {
@@ -2013,7 +2022,7 @@ func passwordOf(password as string) {
  * @return {list of Link} the links
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func links(c as Client, mountId as string) {
+export func links(c as Client, mountId as string) as list of Link {
     return linksFrom(api($c, "GET", "/mounts/" + checkId($mountId, "mount") + "/links", ""));
 }
 
@@ -2024,7 +2033,7 @@ export func links(c as Client, mountId as string) {
  * @return {list of Link} the links
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func allLinks(c as Client) {
+export func allLinks(c as Client) as list of Link {
     return linksFrom(api($c, "GET", "/links", ""));
 }
 
@@ -2038,7 +2047,7 @@ export func allLinks(c as Client) {
  * @throws {Error} kind `"koofr"` on a bad path, when the account's link
  *   limit is reached (HTTP 429), or as `call`
  */
-export func createLink(c as Client, mountId as string, path as string) {
+export func createLink(c as Client, mountId as string, path as string) as Link {
     def body as json.Value init objectOf({"path": checkPath($path)});
     def route as string init "/mounts/" + checkId($mountId, "mount") + "/links";
     return linkFrom(api($c, "POST", $route, json.encode($body)), "");
@@ -2053,7 +2062,7 @@ export func createLink(c as Client, mountId as string, path as string) {
  * @return {Link} the link
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func link(c as Client, mountId as string, id as string) {
+export func link(c as Client, mountId as string, id as string) as Link {
     return linkFrom(api($c, "GET", sharePath($mountId, "links", $id), ""), "");
 }
 
@@ -2065,7 +2074,7 @@ export func link(c as Client, mountId as string, id as string) {
  * @param id {string} the link id
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func deleteLink(c as Client, mountId as string, id as string) {
+export func deleteLink(c as Client, mountId as string, id as string) as null {
     api($c, "DELETE", sharePath($mountId, "links", $id), "");
 }
 
@@ -2079,7 +2088,11 @@ export func deleteLink(c as Client, mountId as string, id as string) {
  * @return {Link} the changed link
  * @throws {Error} kind `"koofr"` on an empty password, or as `call`
  */
-export func setLinkPassword(c as Client, mountId as string, id as string, password as string) {
+export func setLinkPassword(
+    c as Client,
+    mountId as string,
+    id as string,
+    password as string) as Link {
     def route as string init sharePath($mountId, "links", $id) + "/password/set";
     return linkFrom(api($c, "PUT", $route, passwordOf($password)), "");
 }
@@ -2093,7 +2106,7 @@ export func setLinkPassword(c as Client, mountId as string, id as string, passwo
  * @return {Link} the changed link
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func clearLinkPassword(c as Client, mountId as string, id as string) {
+export func clearLinkPassword(c as Client, mountId as string, id as string) as Link {
     def route as string init sharePath($mountId, "links", $id) + "/password";
     return linkFrom(api($c, "DELETE", $route, ""), "");
 }
@@ -2117,7 +2130,7 @@ export func setLinkValidity(
     mountId as string,
     id as string,
     validFrom as int,
-    validTo as int) {
+    validTo as int) as Link {
     def route as string init sharePath($mountId, "links", $id) + "/validity";
     return linkFrom(api($c, "PUT", $route, validityOf($validFrom, $validTo)), "");
 }
@@ -2169,7 +2182,7 @@ func receiversFrom(d as json.Value) {
  * @return {list of Receiver} the receivers
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func receivers(c as Client, mountId as string) {
+export func receivers(c as Client, mountId as string) as list of Receiver {
     def route as string init "/mounts/" + checkId($mountId, "mount") + "/receivers";
     return receiversFrom(api($c, "GET", $route, ""));
 }
@@ -2181,7 +2194,7 @@ export func receivers(c as Client, mountId as string) {
  * @return {list of Receiver} the receivers
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func allReceivers(c as Client) {
+export func allReceivers(c as Client) as list of Receiver {
     return receiversFrom(api($c, "GET", "/receivers", ""));
 }
 
@@ -2195,7 +2208,7 @@ export func allReceivers(c as Client) {
  * @throws {Error} kind `"koofr"` on a bad path, when the account's limit is
  *   reached (HTTP 429), or as `call`
  */
-export func createReceiver(c as Client, mountId as string, path as string) {
+export func createReceiver(c as Client, mountId as string, path as string) as Receiver {
     def body as json.Value init objectOf({"path": checkPath($path)});
     def route as string init "/mounts/" + checkId($mountId, "mount") + "/receivers";
     return receiverFrom(api($c, "POST", $route, json.encode($body)), "");
@@ -2210,7 +2223,7 @@ export func createReceiver(c as Client, mountId as string, path as string) {
  * @return {Receiver} the receiver
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func receiver(c as Client, mountId as string, id as string) {
+export func receiver(c as Client, mountId as string, id as string) as Receiver {
     return receiverFrom(api($c, "GET", sharePath($mountId, "receivers", $id), ""), "");
 }
 
@@ -2222,7 +2235,7 @@ export func receiver(c as Client, mountId as string, id as string) {
  * @param id {string} the receiver id
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func deleteReceiver(c as Client, mountId as string, id as string) {
+export func deleteReceiver(c as Client, mountId as string, id as string) as null {
     api($c, "DELETE", sharePath($mountId, "receivers", $id), "");
 }
 
@@ -2236,7 +2249,11 @@ export func deleteReceiver(c as Client, mountId as string, id as string) {
  * @return {Receiver} the changed receiver
  * @throws {Error} kind `"koofr"` on an empty password, or as `call`
  */
-export func setReceiverPassword(c as Client, mountId as string, id as string, password as string) {
+export func setReceiverPassword(
+    c as Client,
+    mountId as string,
+    id as string,
+    password as string) as Receiver {
     def route as string init sharePath($mountId, "receivers", $id) + "/password/set";
     return receiverFrom(api($c, "PUT", $route, passwordOf($password)), "");
 }
@@ -2250,7 +2267,7 @@ export func setReceiverPassword(c as Client, mountId as string, id as string, pa
  * @return {Receiver} the changed receiver
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func clearReceiverPassword(c as Client, mountId as string, id as string) {
+export func clearReceiverPassword(c as Client, mountId as string, id as string) as Receiver {
     def route as string init sharePath($mountId, "receivers", $id) + "/password";
     return receiverFrom(api($c, "DELETE", $route, ""), "");
 }
@@ -2274,7 +2291,7 @@ export func setReceiverValidity(
     mountId as string,
     id as string,
     validFrom as int,
-    validTo as int) {
+    validTo as int) as Receiver {
     def route as string init sharePath($mountId, "receivers", $id) + "/validity";
     return receiverFrom(api($c, "PUT", $route, validityOf($validFrom, $validTo)), "");
 }
@@ -2289,7 +2306,7 @@ export func setReceiverValidity(
  * @return {TrashPage} the page
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func trash(c as Client, cursor as string) {
+export func trash(c as Client, cursor as string) as TrashPage {
     def path as string init "/trash";
     if ($cursor != "") {
         $path = $path + "?cursor=" + uri.encode($cursor);
@@ -2318,10 +2335,11 @@ export func trash(c as Client, cursor as string) {
  *
  * @param c {Client} the client
  * @return {list of TrashFile} the files
- * @throws {Error} kind `"koofr"` as `call`, past `MAX_PAGES` pages, or on a
- *   page over the client's reply limit (`REPLY_LIMIT`, 64 MiB, by default)
+ * @throws {Error} kind `"koofr"` as `call`; kind `"limit"` past `MAX_PAGES`
+ *   pages, or on a page over the client's reply limit (`REPLY_LIMIT`, 64 MiB,
+ *   by default)
  */
-export func trashAll(c as Client) {
+export func trashAll(c as Client) as list of TrashFile {
     return trashPages($c, MAX_PAGES);
 }
 
@@ -2383,7 +2401,7 @@ func undeleteBody(files as list of TrashFile) {
  * @throws {Error} kind `"koofr"` on an empty list (`undeleteAll` restores
  *   everything), or as `call`
  */
-export func undelete(c as Client, files as list of TrashFile) {
+export func undelete(c as Client, files as list of TrashFile) as null {
     if (len($files) == 0) {
         fail("undelete needs files; undeleteAll restores everything");
     }
@@ -2396,7 +2414,7 @@ export func undelete(c as Client, files as list of TrashFile) {
  * @param c {Client} the client
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func undeleteAll(c as Client) {
+export func undeleteAll(c as Client) as null {
     api($c, "POST", "/trash/undelete", undeleteBody([]));
 }
 
@@ -2407,12 +2425,12 @@ export func undeleteAll(c as Client) {
  * @param c {Client} the client
  * @throws {Error} kind `"koofr"` as `call`
  */
-export func emptyTrash(c as Client) {
+export func emptyTrash(c as Client) as null {
     api($c, "DELETE", "/trash", "");
 }
 
 # The accessors below call `json.typeOf` with a pointer, which returns
-# `missing` for a pointer that does not resolve (0.26.0; 0.25.0 threw).
+# `missing` for a pointer that does not resolve.
 
 /**
  * Read a node as text, whatever its type.
@@ -2426,8 +2444,8 @@ func field(v as json.Value, ptr as string) {
     if ($kind == "string") {
         return json.asString($v, $ptr);
     } elseif ($kind == "int") {
-        # Jennifer 0.28.0 keeps an integer outside int64 exactly, and
-        # `asInt` refuses it; its JSON text is every digit.
+        # An integer outside int64 is kept exactly, and `asInt` refuses
+        # it; its JSON text is every digit.
         try {
             return convert.toString(json.asInt($v, $ptr));
         } catch (e) {
@@ -2458,8 +2476,7 @@ func field(v as json.Value, ptr as string) {
 func numberAt(v as json.Value, ptr as string) {
     def kind as string init json.typeOf($v, $ptr);
     if ($kind == "int") {
-        # Outside int64: an exact big int that `asInt` refuses from
-        # Jennifer 0.28.0 on (a float before).
+        # Outside int64: an exact big int that `asInt` refuses.
         try {
             return json.asInt($v, $ptr);
         } catch (e) {
@@ -2553,22 +2570,24 @@ func httpOptions(timeoutMs as int, maxBytes as int, tls as net.TLSOptions) {
     return $o;
 }
 
-# textResponse is a byte response with its body decoded as UTF-8; a body that is
-# not valid UTF-8 throws kind "http".
-func textResponse(r as http.BytesResponse) {
-    def body as string;
-    try {
-        $body = encoding.decode("utf-8", $r.body);
-    } catch (e) {
-        throw Error{
-            kind: "http",
-            message: "http: response body is not valid UTF-8 (use the byte verbs)"
-        };
+# textResponse is a byte response with its body as text. A body that is not
+# UTF-8 is refused in a 2xx answer and reads as "" in any other, which keeps
+# its status.
+func textResponse(r as http.BytesResponse, what as string) {
+    def text as string init "";
+    if ($r.status >= 200 and $r.status < 300) {
+        try {
+            $text = encoding.decode("utf-8", $r.body);
+        } catch (e) {
+            fail($what + ": the reply is not UTF-8");
+        }
+    } else {
+        $text = bodyText($r.body);
     }
     return http.Response{
         status: $r.status,
         statusText: $r.statusText,
         headers: $r.headers,
-        body: $body
+        body: $text
     };
 }

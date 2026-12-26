@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-3.0-only
 # SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev>
-# pragma-jennifer-version: >=0.28.0
+# pragma-jennifer-version: >=0.29.0
 
 /**
  * White-box tests for koofr: jennifer test src/koofr_test.j
@@ -856,7 +856,7 @@ func testAccessorsTolerateOddValues() {
     testing.assertEqual(len(items($d, "/n")), 0);
 }
 
-# Regression tests: each fails on the code before the fix it names.
+# Regression tests.
 
 /**
  * Answer one request with a raw body.
@@ -1055,8 +1055,8 @@ func testBaseUrlIsChecked() {
     }
 }
 
-# A malformed authority is the deck's own kind on every interpreter: newer
-# `uri.parse` throws kind "uri" for some, older ones split them leniently.
+# A malformed authority is the deck's own kind, whether `uri.parse` throws
+# kind "uri" for it or splits it.
 func testMalformedServerUrl() {
     for (def bad in [
         "https://h:8x",
@@ -1755,6 +1755,19 @@ func testRefusalBodyNotUtf8KeepsTheStatus() {
     finish($f);
 }
 
+func testAnUploadRefusalNotUtf8KeepsTheStatus() {
+    def f as Fake init rawFake([RawReply{status: 507, headers: {}, body: notUtf8()}]);
+    def opts as PutOptions;
+    try {
+        put(authed($f), "m1", "/a.txt", encoding.encode("utf-8", "x"), $opts);
+        missed();
+    } catch (e) {
+        def ke as KoofrError init $e;
+        testing.assertEqual($ke.status, 507);
+    }
+    finish($f);
+}
+
 func testLongCursorIsCutInMessages() {
     # 4000 characters: `httpd` refuses a much longer request line (431).
     def cursor as string init strings.replicate("c", 4000);
@@ -1891,5 +1904,22 @@ func testARefusalIsAKoofrError() {
         missed();
     } catch (e) {
         testing.assertEqual($e.status, 0);
+    }
+}
+
+func testUrlErrorsHideThePassword() {
+    for (def bad in [
+        "https://me:hunter2@x y",
+        "https://me:hunter2@x?a=1",
+        "https://me:hunter2@x:99999x",
+        "https://me:hun/ter2@x",
+        "ftp://me:hunter2@x"
+    ]) {
+        try {
+            client($bad);
+            missed();
+        } catch (e) {
+            testing.assertFalse(strings.contains(messageOf($e), "ter2"));
+        }
     }
 }
