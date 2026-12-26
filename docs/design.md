@@ -1,6 +1,3 @@
-<!-- SPDX-License-Identifier: LGPL-3.0-only -->
-<!-- SPDX-FileCopyrightText: Copyright (C) 2026 mplx <mplx@jennifer-lang.dev> -->
-
 # Design
 
 ## Scope
@@ -33,7 +30,7 @@ speaks Koofr's WebDAV endpoint.
   parameter, not a URL segment.
 - **The deck runs its own retry loop.** `http.send` decodes the body as
   UTF-8 and throws without the status, so JSON requests use
-  `http.requestWithBytes` and the deck retries GETs on 429 and 5xx (500 ms
+  `http.sendBytes` and the deck retries GETs on 429 and 5xx (500 ms
   doubling, raised to a numeric `Retry-After`, at most 30 s, up to
   `withRetries` times, `MAX_RETRIES` 10 at most). Writes are never retried,
   and no request follows a redirect: a 3xx is a refusal.
@@ -118,40 +115,37 @@ speaks Koofr's WebDAV endpoint.
 
 ## Testing and validation
 
-- 63 tests against a loopback fake built on `httpd`, answering scripted
+- Tests against a loopback fake built on `httpd`, answering scripted
   replies in order (raw-byte bodies, per-reply headers, redirects and
   `Retry-After` included) and recording every request; assertions cover
   exact query strings, JSON bodies and the raw upload body. No network
-  beyond loopback, no credentials. The regression tests of the 2026-11-06
-  review each fail on the code before their fix.
+  beyond loopback, no credentials. Each regression test fails without its
+  fix.
 - Checked live against app.koofr.net on 2026-11-06: `mounts`, `exists`,
   `mkdir`, raw-body `put` of text and 1 MiB of random bytes with `info` and
   `get` matching, the refusal of an existing file under the zero options,
   `listRecursive` of a non-root folder, conditional overwrite of a missing
   name, and creating, changing and listing links. Nothing else was run live;
   receivers, search, trash, copy and move are tested against the fake only.
-- Measured on loopback: `listRecursive` of 100,001 entries in about 2.5 s
-  and 593 MiB; `listFolder` of 100,000 in about 1.8 s and 655 MiB.
+- `listRecursive` and `listFolder` take time and memory linear in the number
+  of entries, and hold the whole listing in memory.
 - The examples need a Koofr account; CI only parses them.
 
 ## Known limitations and open questions
 
-- Bodies are held in memory both ways until `http` streams (`jennifer`'s
-  M30.9).
-- `put` reads its reply as text, since `http` has no raw-body request that
-  returns bytes; a non-UTF-8 refusal of an upload loses its status.
+- Bodies are held in memory both ways; `http.openStream` /
+  `sendFile` would stream them.
 - The units of a mount's space figures are unconfirmed.
 - Returning a large `list of File` rebuilds it at the module boundary
   (`jennifer`'s M29.14), which the deck cannot avoid.
 
 ## Dependencies on the interpreter
 
-- Floor `>=0.28.0` (the calls 0.29.0 removes are replaced by their 0.28.0 forms), the default binary and the `net` capability (not
-  `jennifer-tiny`). The UTF-8 codecs of `encoding.encode` / `decode` and
-  `strings.replicate` arrived in 0.27.0.
-- `json.typeOf` returning `"missing"` for an unresolved pointer, `http`'s
-  body-only `maxBytes`, `http.requestWithBytes` and
-  `http.requestRawBodyTls`.
+- Floor `>=0.29.0`, for declared return types (`func f(...) as T`) and
+  `http.sendBytes` (0.28.0); the default binary and the `net` capability
+  (not `jennifer-tiny`).
+- `json.typeOf` returning `"missing"` for an unresolved pointer, and
+  `http`'s body-only `maxBytes`.
 - Error structs with a kind (M28.50) and caps as kind `"limit"` (M28.54);
   the deck adopted both under M28.57. Network failures as `net.NetError`
   (M28.65).
