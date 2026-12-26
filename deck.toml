@@ -1,6 +1,6 @@
 [package]
 name = "@deckyard/koofr"
-version = "0.6.0"
+version = "0.7.0"
 description = "A client for the Koofr cloud storage API: mounts, files, search, public links, receivers and the trash"
 license = "LGPL-3.0-only"
 authors = ["mplx <mplx@jennifer-lang.dev>"]
@@ -14,8 +14,9 @@ deck = "https://raw.githubusercontent.com/deckyard/deck-koofr/main/deck.toml"
 homepage = "https://github.com/deckyard/deck-koofr"
 manual = "https://deckyard.github.io/deck-koofr/"
 
+# 0.29.0: declared return types (`func f(...) as T`).
 # 0.28.0: `http.sendBytes` takes its TLS settings in `http.Options.tlsOptions`
 # (the positional request calls are removed in 0.29.0).
 # Only the default binary: `jennifer-tiny` has no `net` capability.
 [engines]
-jennifer = ">=0.28.0"
+jennifer = ">=0.29.0"
