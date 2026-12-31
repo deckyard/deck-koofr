@@ -87,7 +87,8 @@ speaks Koofr's WebDAV endpoint.
   server-controlled) and Koofr's reason (cut to 200 printable ASCII
   characters); caller and server strings are cut to 60.
 - A reply or download over its cap, a JSON or NDJSON reply past the
-  decoder's caps, and `trashAll` past `MAX_PAGES`, are kind `"limit"`; a
+  decoder's caps, a recursive listing past `LIST_MAX`, and `trashAll` past
+  `MAX_PAGES`, are kind `"limit"`; a
   request with no answer by its deadline is kind `"timeout"`, a reply cut
   short kind `"closed"` (each with the request named in the message), and a
   cancelled task stays `"cancelled"`.
@@ -109,7 +110,10 @@ speaks Koofr's WebDAV endpoint.
   kind `"uri"` for a bad port or IP literal) is kind `"koofr"` too.
 - **Caps.** `REPLY_LIMIT` (64 MiB) bounds every reply but downloads,
   changed with `withReplyLimit`; a 310,341-entry recursive listing (66 MiB)
-  needs more. `get` takes its own cap (0 means `DOWNLOAD_LIMIT`, 64 MiB; a
+  needs more. `LIST_MAX` (1,000,000) bounds the lines of a recursive listing:
+  the decoder's node cap sees one line at a time, and an entry of 28 bytes
+  costs about 1 KiB as a `File`. A negative reply limit turns it off. `get`
+  takes its own cap (0 means `DOWNLOAD_LIMIT`, 64 MiB; a
   negative cap none). Bodies are held in memory.
 - **Deadlines.** An idle timeout per request, 30 s by default.
 

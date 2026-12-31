@@ -1923,3 +1923,59 @@ func testUrlErrorsHideThePassword() {
         }
     }
 }
+
+# A reply `http` cannot read, or an option it refuses, is a KoofrError, not an
+# interpreter fault, on each of the three request paths.
+func testAnHttpFailureIsAKoofrError() {
+    for (def verb in ["mounts", "get", "put"]) {
+        for (def malformed in [true, false]) {
+            def url as string init "http://127.0.0.1:1";
+            def raw as RawServer;
+            if ($malformed) {
+                $raw = rawServer("HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\n", 0);
+                $url = $raw.url;
+            }
+            def c as Client init withAppPassword(client($url), "me@example.com", "app-pw");
+            if (not $malformed) {
+                $c.timeoutMs = -1;
+            }
+            try {
+                if ($verb == "mounts") {
+                    mounts($c);
+                } elseif ($verb == "get") {
+                    get($c, "m-1", "/a.txt", 0);
+                } else {
+                    def o as PutOptions;
+                    put($c, "m-1", "/a.txt", encoding.encode("utf-8", "a"), $o);
+                }
+                missed();
+            } catch (e) {
+                testing.assertContains(messageOf($e), "/api/v2.1/mounts");
+                testing.assertEqual($e.status, 0);
+            }
+            if ($malformed) {
+                task.wait($raw.t);
+            }
+        }
+    }
+}
+
+# The line cap comes before any line is decoded, and goes with the reply
+# limit.
+func testRecursiveListingIsBounded() {
+    def many as Reply init Reply{
+        status: 200,
+        contentType: "application/x-ndjson",
+        body: strings.replicate("\n", LIST_MAX + 1)
+    };
+    def f as Fake init fake([$many, $many]);
+    def c as Client init authed($f);
+    try {
+        listRecursive($c, "m-1", "/d");
+        missed();
+    } catch (e) {
+        testing.assertContains(limitOf($e), "the listing has more than 1000000 lines");
+    }
+    testing.assertEqual(listRecursive(withReplyLimit($c, -1), "m-1", "/d"), []);
+    finish($f);
+}

@@ -74,6 +74,12 @@ export def const SEARCH_MAX as int init 1000;
 /** The most pages `trashAll` follows before it refuses. */
 export def const MAX_PAGES as int init 1000;
 
+/**
+ * The most lines (one per entry) `listRecursive` decodes, unless the reply
+ * limit is off: an entry costs about 1 KiB of memory, however short its line.
+ */
+export def const LIST_MAX as int init 1000000;
+
 /** The values `SearchOptions.fileType` takes besides "". */
 export def const FILE_TYPES as list of string init [
     "file",
@@ -411,22 +417,20 @@ func fail(message as string) {
 /**
  * Throw the error of a request that got no usable answer. The kinds every
  * library shares keep their kind with the request named in front: a reached
- * cap `"limit"`, a deadline `"timeout"`, a reply cut short `"closed"`; a
- * cancelled task is passed on as it is; anything else is a `KoofrError`
- * with status 0. A `net.NetError` is not an `Error`: callers rethrow it
- * before calling this.
+ * cap `"limit"`, a deadline `"timeout"`, a reply cut short `"closed"`;
+ * anything else is a `KoofrError` with status 0. A network failure and a
+ * cancelled task go on as they are: callers rethrow them before calling this.
  *
  * @param what {string} the request, from `said`
- * @param e {Error} the caught error
+ * @param kind {string} the caught error's kind; the error itself may be a
+ *   struct of the `http` module or a plain `Error`
+ * @param message {string} its message
  */
-func failTransport(what as string, e as Error) {
-    if ($e.kind == "cancelled") {
-        throw $e;
+func failTransport(what as string, kind as string, message as string) {
+    if (lists.contains(["limit", "timeout", "closed"], $kind)) {
+        throw Error{kind: $kind, message: "koofr: " + $what + ": " + $message};
     }
-    if (lists.contains(["limit", "timeout", "closed"], $e.kind)) {
-        throw Error{kind: $e.kind, message: "koofr: " + $what + ": " + $e.message};
-    }
-    fail($what + ": " + $e.message);
+    fail($what + ": " + $message);
 }
 
 /**
@@ -1092,10 +1096,10 @@ func sendRaw(c as Client, method as string, route as string, body as string) {
                 encoding.encode("utf-8", $body),
                 httpOptions(idleMs($c), replyCap($c), $c.tls));
         } catch (e) {
-            if ($e.kind == "net") {
+            if ($e.kind == "net" or $e.kind == "cancelled") {
                 throw $e;
             }
-            failTransport(said($method, $route), $e);
+            failTransport(said($method, $route), $e.kind, $e.message);
         }
         if (($r.status == 429 or ($r.status >= 500 and $r.status <= 599)) and
             $attempt < $retries) {
@@ -1506,11 +1510,19 @@ export func listFolder(c as Client, mountId as string, path as string) as list o
  *   stream ends with an error item (e.g. a device went offline), on an item
  *   without a `path` or `file`, on an item past the first whose path is ""
  *   or `/` or does not join to a valid path (`..`, empty segments), or as
- *   `call`; kind `"limit"` for a reply over the reply limit
+ *   `call`; kind `"limit"` for a reply over the reply limit, or of more than
+ *   `LIST_MAX` lines unless the reply limit is off (negative)
  */
 export func listRecursive(c as Client, mountId as string, path as string) as list of File {
     def route as string init CONTENT + filesPath($mountId, "listrecursive", $path);
     def r as http.Response init exchange($c, "GET", $route, "");
+    if ($c.replyLimit >= 0 and strings.count($r.body, "\n") > LIST_MAX) {
+        throw Error{
+            kind: "limit",
+            message: "koofr: " + said("GET", $route) + ": the listing has more than " +
+                convert.toString(LIST_MAX) + " lines"
+        };
+    }
     def out as list of File init [];
     # Line by line: each decoded item is dropped once its File is built.
     for (def raw in strings.split($r.body, "\n")) {
@@ -1651,10 +1663,10 @@ export func get(c as Client, mountId as string, path as string, maxBytes as int)
             encoding.encode("utf-8", ""),
             httpOptions(idleMs($c), $cap, $c.tls));
     } catch (e) {
-        if ($e.kind == "net") {
+        if ($e.kind == "net" or $e.kind == "cancelled") {
             throw $e;
         }
-        failTransport(said("GET", $route), $e);
+        failTransport(said("GET", $route), $e.kind, $e.message);
     }
     if ($r.status < 200 or $r.status >= 300) {
         failHttp(said("GET", $route), $r.status, $r.statusText, bodyText($r.body));
@@ -1731,10 +1743,10 @@ export func put(
             $data,
             httpOptions(idleMs($c), replyCap($c), $c.tls));
     } catch (e) {
-        if ($e.kind == "net") {
+        if ($e.kind == "net" or $e.kind == "cancelled") {
             throw $e;
         }
-        failTransport(said("POST", $route), $e);
+        failTransport(said("POST", $route), $e.kind, $e.message);
     }
     def r as http.Response init textResponse($reply, said("POST", $route));
     if ($r.status < 200 or $r.status >= 300) {

@@ -82,7 +82,8 @@ returned as refusals, never followed.
 
 Every reply but `get`'s is refused when its body passes `REPLY_LIMIT`
 (64 MiB). `withReplyLimit` sets another cap, or none with a
-negative value. A recursive listing of a large mount is the reply most likely
+negative value, which also lifts `LIST_MAX`, the most lines a recursive
+listing may have. A recursive listing of a large mount is the reply most likely
 to need it:
 
 ```jennifer

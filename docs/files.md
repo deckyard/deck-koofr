@@ -40,7 +40,8 @@ error item when it breaks off (a device went offline); the deck then throws
 instead of returning a partial list. It also throws on an entry without a
 `path` or `file`. Item paths are relative to the requested folder. The stream is read whole and capped by the client's reply
 limit (`REPLY_LIMIT`, 64 MiB; see `withReplyLimit` in
-[Getting started](connecting.md)).
+[Getting started](connecting.md)). A listing of more than `LIST_MAX`
+(1,000,000) lines is kind `"limit"` too, unless the reply limit is off.
 
 ```jennifer
 def total as int init 0;

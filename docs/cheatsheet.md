@@ -26,6 +26,7 @@ milliseconds since the epoch.
 | `REPLY_LIMIT` | `67108864` | the largest reply body of every other request with `Client.replyLimit` 0 (64 MiB) |
 | `MAX_RETRIES` | `10` | the most retries `withRetries` accepts |
 | `SEARCH_MAX` | `1000` | the most results one `search` asks for |
+| `LIST_MAX` | `1000000` | lines `listRecursive` decodes before it refuses, unless `replyLimit` is negative |
 | `MAX_PAGES` | `1000` | pages `trashAll` follows before it refuses |
 | `FILE_TYPES` | `["file", "folder", "pdf", "document", "sheet", "presentation", "archive", "code", "text", "audio", "video", "image"]` | the values of `SearchOptions.fileType` |
 
